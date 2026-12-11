@@ -66,6 +66,21 @@ Every resource has the same six endpoints. All of them need a Bearer token (see 
 
 Resources: `movies`, `genres`, `directors`, `actors`, `movie-actors`, `reviews`.
 
+### GET endpoint examples for every resource
+
+The following examples use the local base address `http://localhost:3000`. Replace `:id` with the numeric ID of the record you want to retrieve. Every request requires a valid Bearer token.
+
+| Resource | GET all records | GET one record |
+|---|---|---|
+| Movies | `GET /api/movies` | `GET /api/movies/1` |
+| Genres | `GET /api/genres` | `GET /api/genres/1` |
+| Directors | `GET /api/directors` | `GET /api/directors/1` |
+| Actors | `GET /api/actors` | `GET /api/actors/1` |
+| Movie actors | `GET /api/movie-actors` | `GET /api/movie-actors/1` |
+| Reviews | `GET /api/reviews` | `GET /api/reviews/1` |
+
+For example, to retrieve all genres, send `GET http://localhost:3000/api/genres` in Postman. To retrieve the genre with ID `1`, send `GET http://localhost:3000/api/genres/1`. The same URL pattern applies to each resource in the table.
+
 | Resource | Required fields | Optional fields |
 |---|---|---|
 | movies | title, releaseYear, genreId, directorId | description, duration, rating, receivedOscar, posterURL |
@@ -207,3 +222,108 @@ testFirestore.js Checks the connection to Firestore
 - `credentials/` and `serviceAccountKey.json` are listed in `.gitignore`. Never commit the key.
 - `.env` is also ignored by Git. Never commit it.
 - If the key is ever exposed, revoke it in the Firebase Console (Project settings, then Service accounts) and generate a new one.
+
+
+## Movie_REST_API Postman Collection
+
+The project includes a Postman collection named **Movie_REST_API** for testing the Movie REST API. It covers authentication, movie retrieval, and movie CRUD operations. The collection uses `http://localhost:3000` as its default base URL.
+
+### Importing and preparing the collection
+
+1. Open Postman and select **Import**.
+2. Import `Movie_REST_API.postman_collection.json`.
+3. Start the API server with `node server.js`.
+4. Open **1. Authentication (valid, invalid and missing token)**.
+5. If you do not already have an account, optionally run **Register a user (optional)** after editing the sample email and password.
+6. Open **Login (valid) - saves the token**, enter your registered email and password, and send the request.
+7. After a successful login, the test script automatically saves the returned `accessToken` in the collection variable. Protected requests use this variable as their Bearer token.
+
+### Collection variables
+
+| Variable | Default value / purpose |
+|---|---|
+| `baseUrl` | `http://localhost:3000` — API server address |
+| `accessToken` | Blank initially; populated automatically after a successful login |
+| `movieId` | Blank initially; populated automatically after creating a movie |
+| `genreId` | `1` — must refer to an existing genre |
+| `directorId` | `1` — must refer to an existing director |
+
+Update `baseUrl` if the API runs at a different address or port. Before creating a movie, make sure `genreId` and `directorId` refer to records that already exist in Firestore.
+
+### Requests included in the collection
+
+| Collection folder | Request | Expected result |
+|---|---|---|
+| **1. Authentication (valid, invalid and missing token)** | Register a user (optional) | `201 Created`; `409 Conflict` if the email is already registered |
+| | Login with a wrong password | `401 Unauthorized` |
+| | Login (valid) - saves the token | `200 OK`; saves `accessToken` |
+| | GET movies - MISSING token | `401 Unauthorized` |
+| | GET movies - INVALID token | `401 Unauthorized` |
+| | GET movies - VALID token | `200 OK` |
+| | GET auth/me - who am I | `200 OK` |
+| **2. GET** | GET all movies | `200 OK` |
+| | GET all genres | `200 OK` |
+| | GET one movie | `200 OK` |
+| | GET a movie that does not exist | `404 Not Found` |
+| **3. POST** | POST - Create a movie | `201 Created`; saves the returned `movieId` |
+| | POST - Genre that does not exist | `400 Bad Request` |
+| | POST - Missing title | `400 Bad Request` |
+| **4. PUT (replaces the whole record)** | PUT - Replace the movie | `200 OK` |
+| | PUT - Missing required fields | `400 Bad Request` |
+| | GET - Verify the PUT change | `200 OK` |
+| **5. PATCH (changes only the fields sent)** | PATCH - Change only the rating | `200 OK` |
+| | GET - Verify the PATCH change | `200 OK` |
+| **6. DELETE** | DELETE - Delete the movie | `200 OK` |
+| | GET - Verify the movie is gone | `404 Not Found` |
+
+### Recommended testing order
+
+1. Register a user if needed.
+2. Run **Login (valid) - saves the token**.
+3. Run the missing-token and invalid-token checks, followed by the valid-token checks.
+4. Run the GET requests. For **GET one movie**, first create a movie or manually set `movieId` to an existing movie ID.
+5. Run **POST - Create a movie**. Confirm that the selected `genreId` and `directorId` exist. The test script stores the returned `movieId`.
+6. Run the PUT requests, then the GET verification request.
+7. Run the PATCH request, then its GET verification request.
+8. Run DELETE last, followed by the GET verification request that expects `404`.
+
+The collection's tests check the expected HTTP status codes. The successful-login request saves `accessToken`, and the create-movie request saves `movieId`, allowing later requests to reuse those values automatically.
+
+> **Important:** PUT replaces the movie record, PATCH updates only the fields sent, and DELETE removes the movie identified by `{{movieId}}`. Use a demonstration record when testing and run DELETE only after completing the other tests. This collection focuses on authentication and the movie endpoints; the README's other resource endpoints remain documented in the Endpoints section above.
+
+## Path Parameters and Query Parameters
+
+### Path Parameter
+
+A path parameter is included directly in the URL to identify a specific resource. In this API, the movie ID is used as a path parameter when retrieving, updating, or deleting one movie.
+
+**Example: Get a movie by ID**
+
+```http
+GET http://localhost:3000/api/movies/1
+```
+
+- `1` is the movie ID supplied in the URL.
+- The endpoint retrieves the movie whose ID is `1`.
+- In the Postman collection, the same endpoint uses the `{{movieId}}` variable:
+
+```http
+GET http://localhost:3000/api/movies/{{movieId}}
+```
+
+The collection also uses this path parameter for the PUT, PATCH, and DELETE requests.
+
+### Query Parameter
+
+A query parameter is added after a `?` in the URL as a key-value pair. It is commonly used to filter, search, or sort results.
+
+**Illustrative example (not currently implemented in this API):**
+
+```http
+GET http://localhost:3000/api/movies?title=Inception
+```
+
+- `title` is the query parameter name.
+- `Inception` is the query parameter value.
+- This example would request movies filtered by title, but the current API and supplied Postman collection do not implement this query filter. It is shown only to demonstrate query parameter URL syntax.
+
